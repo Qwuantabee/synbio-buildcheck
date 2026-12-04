@@ -68,18 +68,23 @@ The obvious implementation re-scores the entire DNA prefix on every codon extens
 
 ![Optimizer runtime scaling](figures/optimizer-scaling.png)
 
-| Protein length | Before | After | Speedup |
+| Protein length | Original | Current | Speedup |
 | ---: | ---: | ---: | ---: |
-| 100 aa | — | 34 ms | — |
-| 300 aa | 1.98 s | 108 ms | 18× |
-| 800 aa | 13.65 s | **299 ms** | **46×** |
+| 100 aa | 211 ms | 32 ms | 6.6× |
+| 300 aa | 2.01 s | 114 ms | 17.6× |
+| 500 aa | 5.65 s | 178 ms | 31.7× |
+| 800 aa | 14.77 s | 308 ms | **48×** |
 
-Same CAI, byte-identical DNA output. This matters because a real gene-design sweep runs
+**Both columns are timed on the same machine, same input, by
+`scripts/benchmark_optimizer_original.py`**, which reproduces the original
+rebuild-and-rescore implementation so the comparison is reproducible rather than asserted.
+
+Output differs from the original at the codon level: the incremental objective scores a rolling
+50 bp GC window while the original rescanned the whole prefix, so ties break differently.
+Amino-acid identity is preserved in both, and CAI is statistically equivalent
+(0.96806 vs 0.96797 at 300 aa; 0.96821 vs 0.96817 at 800 aa) — the current version is
+marginally *better*, not identical. This matters because a real gene-design sweep runs
 thousands of candidates, not one.
-
-**Measurement note.** The 300 aa and 800 aa rows are direct timings of both implementations.
-The plotted "before" curve between points is fitted as O(n²) from those measured anchors, not
-sampled at every length — the table rows are measurements, the line is an interpolation.
 
 ## The classifier is honestly calibrated
 
@@ -137,7 +142,7 @@ python -m pytest -q --cov=src --cov-report=term-missing
 | :--- | :--- |
 | 20 constructs, 8/8/4 split | `buildcheck score --fasta data/genes.fasta --json` |
 | CAI lift per host | `scripts/make_figures.py` console output |
-| 46× optimizer speedup | measured: 13.65 s before, 0.30 s after (800 aa) |
+| 48× optimizer speedup | `python scripts/benchmark_optimizer_original.py` |
 | Val AUC 0.718 | `buildcheck train` output |
 | 93% test coverage, 81 tests | `pytest --cov=src` |
 

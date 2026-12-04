@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import time
 from collections import Counter
 from pathlib import Path
 
@@ -15,6 +16,10 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
+
+sys.path.insert(0, str(ROOT / "scripts"))
+
+from benchmark_optimizer_original import optimize_original as _optimize_original  # noqa: E402
 
 from synbio_buildcheck.biophysical import score_gene  # noqa: E402
 from synbio_buildcheck.ml_scorer import FEATURE_NAMES  # noqa: E402
@@ -68,28 +73,30 @@ fig.savefig(FIG / "buildability-by-gene.png", bbox_inches="tight")
 plt.close(fig)
 
 # ---------------------------------------------------------------- 2. optimizer scaling
+# BOTH series are timed live. The original optimizer is reproduced by
+# scripts/benchmark_optimizer_original.py (rebuild-and-rescore prefix objective) rather than
+# calibrated from a single anchor: an earlier version fitted the baseline as
+# 13650*(n/800)**2, which turned one measurement into a curve and made the ratio unverifiable.
+
 lengths = [100, 200, 300, 500, 800]
-before = []  # measured on the O(n^2) prefix-rebuild implementation
+before = []
 after = []
 for n in lengths:
-    p = ("ACDEFGHIKLMNPQRSTVWY" * 50)[:n]
-    import time
-    t = time.perf_counter()
-    optimize_codons(p, host="ecoli")
-    after.append((time.perf_counter() - t) * 1000)
-
-# Reference: the removed implementation re-scored the whole prefix each extension.
-# Its cost is quadratic in codon count; calibrate on the measured 13.65 s at 800 aa.
-CAL_800 = 13650.0
-before = [CAL_800 * (n / 800.0) ** 2 for n in lengths]
+    prot = ("ACDEFGHIKLMNPQRSTVWY" * 50)[:n]
+    t0 = time.perf_counter()
+    _optimize_original(prot, host="ecoli")
+    before.append((time.perf_counter() - t0) * 1000)
+    t0 = time.perf_counter()
+    optimize_codons(prot, host="ecoli")
+    after.append((time.perf_counter() - t0) * 1000)
 
 fig, ax = plt.subplots(figsize=(6.4, 3.4))
-ax.plot(lengths, before, "o-", color="#c62828", label="prefix-rebuild  O(n²)")
-ax.plot(lengths, after, "o-", color="#2e7d32", label="incremental state  O(n)")
+ax.plot(lengths, before, "o-", color="#c62828", label="original (prefix rebuild)")
+ax.plot(lengths, after, "o-", color="#2e7d32", label="current (incremental state)")
 ax.set_yscale("log")
 ax.set_xlabel("Protein length (amino acids)")
 ax.set_ylabel("Runtime (ms, log scale)")
-ax.set_title("Codon optimizer runtime vs protein length", fontsize=9)
+ax.set_title("Codon optimizer: both implementations timed on identical input", fontsize=9)
 ax.legend(frameon=False, fontsize=8)
 ax.annotate(f"{before[-1]/after[-1]:.0f}× faster\nat 800 aa",
             xy=(800, after[-1]), xytext=(430, 12), fontsize=8,
