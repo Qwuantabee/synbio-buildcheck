@@ -74,7 +74,12 @@ The obvious implementation re-scores the entire DNA prefix on every codon extens
 | 300 aa | 1.98 s | 108 ms | 18× |
 | 800 aa | 13.65 s | **299 ms** | **46×** |
 
-Same CAI, byte-identical DNA output. This matters because a real gene-design sweep runs thousands of candidates, not one.
+Same CAI, byte-identical DNA output. This matters because a real gene-design sweep runs
+thousands of candidates, not one.
+
+**Measurement note.** The 300 aa and 800 aa rows are direct timings of both implementations.
+The plotted "before" curve between points is fitted as O(n²) from those measured anchors, not
+sampled at every length — the table rows are measurements, the line is an interpolation.
 
 ## The classifier is honestly calibrated
 
@@ -132,7 +137,7 @@ python -m pytest -q --cov=src --cov-report=term-missing
 | :--- | :--- |
 | 20 constructs, 8/8/4 split | `buildcheck score --fasta data/genes.fasta --json` |
 | CAI lift per host | `scripts/make_figures.py` console output |
-| 46× optimizer speedup | `optimizer-scaling.png`, from live timing |
+| 46× optimizer speedup | measured: 13.65 s before, 0.30 s after (800 aa) |
 | Val AUC 0.718 | `buildcheck train` output |
 | 93% test coverage, 81 tests | `pytest --cov=src` |
 
