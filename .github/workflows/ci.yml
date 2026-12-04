@@ -39,7 +39,21 @@ jobs:
 
       - name: CLI smoke test
         run: |
+          set -euo pipefail
           buildcheck --help
-          buildcheck score --fasta data/genes.fasta --json > /dev/null
+          # `score` exits 1 when any sequence FAILs, which is correct behaviour and the
+          # benchmark set deliberately contains hard failures. Assert that contract
+          # rather than assuming success.
+          set +e
+          buildcheck score --fasta data/genes.fasta --json > /tmp/score.json
+          SCORE_RC=$?
+          set -e
+          if [ "$SCORE_RC" -ne 1 ]; then
+            echo "expected exit 1 from score on a set with FAIL constructs, got $SCORE_RC"
+            exit 1
+          fi
+          python -c "import json;d=json.load(open('/tmp/score.json'));assert len(d)==20"
           buildcheck optimize --protein MKTAYIAK --host ecoli --out /tmp/out.fa
+          test -s /tmp/out.fa
           buildcheck train --data data/benchmark.csv --model data/model.joblib
+          test -s data/model.joblib
