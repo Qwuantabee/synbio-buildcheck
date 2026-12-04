@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+from collections import Counter
 from pathlib import Path
 
 import matplotlib
@@ -16,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
 from synbio_buildcheck.biophysical import score_gene  # noqa: E402
-from synbio_buildcheck.ml_scorer import FEATURE_NAMES, extract_features  # noqa: E402
+from synbio_buildcheck.ml_scorer import FEATURE_NAMES  # noqa: E402
 from synbio_buildcheck.optimizer import CODON_TABLE, calculate_cai, optimize_codons  # noqa: E402
 
 FIG = ROOT / "figures"
@@ -56,7 +57,9 @@ ax.bar(range(len(df)), df["score"], color=[colors[s] for s in df["severity"]], w
 ax.set_xticks(range(len(df)))
 ax.set_xticklabels(df["gene"], rotation=90, fontsize=6)
 ax.set_ylabel("Buildability score (0-100)")
-ax.set_title("Buildability score by construct, coloured by severity (seed=42 benchmark set)", fontsize=9)
+ax.set_title(
+    "Buildability score by construct, coloured by severity (seed=42 benchmark set)", fontsize=9
+)
 ax.axhline(100, color="#999", lw=0.6, ls=":")
 handles = [plt.Rectangle((0, 0), 1, 1, color=c) for c in colors.values()]
 ax.legend(handles, ["pass", "complex", "fail"], frameon=False, ncol=3, fontsize=7, loc="lower left")
@@ -122,10 +125,8 @@ fig.savefig(FIG / "cai-by-host.png", bbox_inches="tight")
 plt.close(fig)
 
 # ---------------------------------------------------------------- 4. violation classes
-from collections import Counter
-
 codes = Counter()
-for nm, s in seqs.items():
+for _nm, s in seqs.items():
     for v in score_gene(s).violations:
         codes[v.code] += 1
 labels = [k for k, _ in codes.most_common(10)]
@@ -145,6 +146,7 @@ plt.close(fig)
 bench = pd.read_csv(ROOT / "data" / "benchmark.csv")
 from sklearn.metrics import roc_curve  # noqa: E402
 from sklearn.model_selection import train_test_split  # noqa: E402
+
 from synbio_buildcheck.ml_scorer import train_model  # noqa: E402
 
 model = train_model(ROOT / "data" / "benchmark.csv", seed=42)
